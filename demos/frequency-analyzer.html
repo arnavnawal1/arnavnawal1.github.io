@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live frequency analyzer | Arnav Nawal</title>
+  <meta name="description" content="See the pitch and loudness of any sound your microphone hears.">
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+
+  <style>
+    @font-face { font-family: "Host Grotesk"; src: url(host-grotesk.woff2) format("woff2"); font-weight: 300 800; }
+    :root {
+      color-scheme: dark;
+      --accent: #ff6a2b;
+      --accent-hover: #cfcfcf;
+      --bg-page: #000;
+      --bg-card: #121212;
+      --text-primary: #fff;
+      --text-secondary: #a8a8a8;
+      --border: #2e2e2e;
+      --font-sans: "Host Grotesk", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: var(--font-sans);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-page);
+      color: var(--text-primary);
+      min-height: 100vh;
+      padding: 2rem 1.5rem;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .back-link {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.9rem;
+      transition: color 0.15s;
+    }
+
+    .back-link:hover { color: var(--accent); }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 400;
+      letter-spacing: -0.04em;
+    }
+
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: #fff;
+      color: #000;
+      border: none;
+      padding: 0.7rem 1.25rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, transform 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      color: #fff;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: var(--border);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      
+      color: var(--text-secondary);
+      margin-bottom: 0.4rem;
+    }
+
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .canvas-wrapper {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .canvas-label {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      
+      margin-bottom: 0.6rem;
+    }
+
+    canvas {
+      width: 100%;
+      display: block;
+      background: #000;
+      border-radius: 6px;
+    }
+
+    #spectrumCanvas { height: 240px; }
+    #spectrogramCanvas { height: 180px; }
+
+    .status {
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      padding: 3rem 1rem;
+      background: var(--bg-card);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      margin-bottom: 1.5rem;
+    }
+
+    .status.hidden { display: none; }
+
+    .info {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.5rem;
+      margin-top: 1.5rem;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .info strong { color: var(--text-primary); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <a href="../work/frequency-analyzer/" class="back-link">← Back to project</a>
+    <h1>Live frequency analyzer</h1>
+  </header>
+
+  <div class="controls">
+    <button id="startBtn">Start microphone</button>
+    <button id="stopBtn" class="secondary" disabled>Stop</button>
+    <button id="peakHoldBtn" class="secondary" disabled>Peak hold: OFF</button>
+    <button id="clearBtn" class="secondary" disabled>Clear peaks</button>
+  </div>
+
+  <div id="status" class="status">
+    Press "Start microphone" and make some noise. Your browser will ask first.
+    Your sound never leaves this device.
+  </div>
+
+  <div id="analyzer" style="display: none;">
+
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-label">Loudest pitch</div>
+        <div class="stat-value" id="dominantFreq">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Peak level</div>
+        <div class="stat-value" id="peakLevel">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Sample rate</div>
+        <div class="stat-value" id="sampleRate">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Resolution</div>
+        <div class="stat-value" id="resolution">—</div>
+      </div>
+    </div>
+
+    <div class="canvas-wrapper">
+      <div class="canvas-label">Right now, low pitches to high</div>
+      <canvas id="spectrumCanvas" height="240"></canvas>
+    </div>
+
+    <div class="canvas-wrapper">
+      <div class="canvas-label">The last few seconds, newest on the right</div>
+      <canvas id="spectrogramCanvas" height="180"></canvas>
+    </div>
+
+  </div>
+
+  <div class="info">
+    <strong>How it works.</strong> Your browser takes 2,048 samples of sound at a
+    time and splits them into 1,024 pitch bands. The top chart shows how loud each band
+    is right now. The bottom one keeps scrolling, so you can see what just happened.
+    Brighter means louder.
+  </div>
+
+</div>
+
+<script>
+  // Grab all the DOM elements we'll be manipulating
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const peakHoldBtn = document.getElementById('peakHoldBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const status = document.getElementById('status');
+  const analyzerEl = document.getElementById('analyzer');
+  const dominantFreqEl = document.getElementById('dominantFreq');
+  const peakLevelEl = document.getElementById('peakLevel');
+  const sampleRateEl = document.getElementById('sampleRate');
+  const resolutionEl = document.getElementById('resolution');
+  const spectrumCanvas = document.getElementById('spectrumCanvas');
+  const spectrogramCanvas = document.getElementById('spectrogramCanvas');
+  const spectrumCtx = spectrumCanvas.getContext('2d');
+  const spectrogramCtx = spectrogramCanvas.getContext('2d');
+
+  // Audio state
+  let audioCtx = null;
+  let analyser = null;
+  let stream = null;
+  let source = null;
+  let dataArray = null;
+  let animationId = null;
+  let peakHoldEnabled = false;
+  let peakData = null;
+
+  // Set canvas resolution to match its display size for crisp rendering
+  function sizeCanvases() {
+    [spectrumCanvas, spectrogramCanvas].forEach(canvas => {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * window.devicePixelRatio;
+      canvas.height = rect.height * window.devicePixelRatio;
+    });
+  }
+  window.addEventListener('resize', sizeCanvases);
+
+  // Start capturing microphone input
+  async function start() {
+    try {
+      // Request mic access from the browser
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+
+      // Set up Web Audio graph: mic -> analyser
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      source = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;              // Number of samples per FFT
+      analyser.smoothingTimeConstant = 0.7; // Temporal smoothing (0 = none, 1 = max)
+      source.connect(analyser);
+
+      dataArray = new Uint8Array(analyser.frequencyBinCount);
+      peakData = new Uint8Array(analyser.frequencyBinCount);
+
+      // Update the stat cards with static info
+      sampleRateEl.textContent = (audioCtx.sampleRate / 1000).toFixed(1) + ' kHz';
+      resolutionEl.textContent = (audioCtx.sampleRate / analyser.fftSize).toFixed(1) + ' Hz';
+
+      // Show the analyzer UI, hide the intro
+      status.classList.add('hidden');
+      analyzerEl.style.display = 'block';
+      sizeCanvases();
+
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      peakHoldBtn.disabled = false;
+      clearBtn.disabled = false;
+
+      draw();
+    } catch (err) {
+      status.textContent = "I can't hear anything. Allow the microphone in your browser and try again.";
+      status.classList.remove('hidden');
+    }
+  }
+
+  // Stop capturing and clean up
+  function stop() {
+    if (animationId) cancelAnimationFrame(animationId);
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    if (audioCtx) audioCtx.close();
+    audioCtx = null; analyser = null; stream = null;
+
+    analyzerEl.style.display = 'none';
+    status.classList.remove('hidden');
+    status.textContent = 'Stopped. Press "Start microphone" to go again.';
+
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    peakHoldBtn.disabled = true;
+    clearBtn.disabled = true;
+  }
+
+  // Main render loop — runs 60 times per second
+  function draw() {
+    animationId = requestAnimationFrame(draw);
+    analyser.getByteFrequencyData(dataArray);
+
+    // Update peak-hold buffer if enabled
+    if (peakHoldEnabled) {
+      for (let i = 0; i < dataArray.length; i++) {
+        if (dataArray[i] > peakData[i]) peakData[i] = dataArray[i];
+      }
+    }
+
+    // Find the dominant frequency (bin with max amplitude)
+    // The first two bands are below hearing and pick up microphone hum, so skip them
+    let maxVal = 0, maxIdx = 0;
+    for (let i = 2; i < dataArray.length; i++) {
+      if (dataArray[i] > maxVal) { maxVal = dataArray[i]; maxIdx = i; }
+    }
+    const dominantFreq = maxIdx * audioCtx.sampleRate / analyser.fftSize;
+    dominantFreqEl.textContent = maxVal > 20 ? dominantFreq.toFixed(0) + ' Hz' : '—';
+    peakLevelEl.textContent = maxVal > 20 ? maxVal : '—';
+
+    drawSpectrum();
+    drawSpectrogram();
+  }
+
+  // Draw the current frequency spectrum as vertical bars
+  function drawSpectrum() {
+    const w = spectrumCanvas.width;
+    const h = spectrumCanvas.height;
+    spectrumCtx.fillStyle = '#000';
+    spectrumCtx.fillRect(0, 0, w, h);
+
+    const barWidth = w / dataArray.length;
+    for (let i = 0; i < dataArray.length; i++) {
+      const barHeight = (dataArray[i] / 255) * h;
+      // Orange, brighter when louder
+      const hue = 18 + (i / dataArray.length) * 26;
+      const lightness = 40 + (dataArray[i] / 255) * 30;
+      spectrumCtx.fillStyle = `hsl(${hue}, 95%, ${lightness}%)`;
+      spectrumCtx.fillRect(i * barWidth, h - barHeight, barWidth, barHeight);
+
+      // Overlay peak-hold line if enabled
+      if (peakHoldEnabled && peakData[i] > 0) {
+        const peakY = h - (peakData[i] / 255) * h;
+        spectrumCtx.fillStyle = '#F1F5F9';
+        spectrumCtx.fillRect(i * barWidth, peakY, barWidth, 1.5);
+      }
+    }
+  }
+
+  // Draw the scrolling spectrogram (time on X axis, frequency on Y axis)
+  function drawSpectrogram() {
+    const w = spectrogramCanvas.width;
+    const h = spectrogramCanvas.height;
+
+    // Slide the picture left, then paint the newest sound on the right.
+    // Sharper screens have more pixels, so they move more of them to keep the same speed.
+    const step = Math.max(1, Math.round(window.devicePixelRatio));
+    const imgData = spectrogramCtx.getImageData(step, 0, w - step, h);
+    spectrogramCtx.putImageData(imgData, 0, 0);
+    spectrogramCtx.fillStyle = '#000';
+    spectrogramCtx.fillRect(w - step, 0, step, h);
+
+    // For each frequency bin, draw a pixel with intensity encoded as color
+    const binsPerPixel = dataArray.length / h;
+    for (let y = 0; y < h; y++) {
+      // Flip Y so low frequencies are at the bottom
+      const binIdx = Math.floor((h - y - 1) * binsPerPixel);
+      const val = dataArray[binIdx];
+      if (val > 5) {
+        // Purple -> pink -> yellow color scale, like classic thermal viz
+        const hue = 260 - (val / 255) * 200;
+        spectrogramCtx.fillStyle = `hsl(${hue}, 80%, ${20 + (val / 255) * 45}%)`;
+        spectrogramCtx.fillRect(w - step, y, step, 1);
+      }
+    }
+  }
+
+  // Wire up buttons
+  startBtn.addEventListener('click', start);
+  stopBtn.addEventListener('click', stop);
+  peakHoldBtn.addEventListener('click', () => {
+    peakHoldEnabled = !peakHoldEnabled;
+    peakHoldBtn.textContent = 'Peak hold: ' + (peakHoldEnabled ? 'ON' : 'OFF');
+    if (!peakHoldEnabled && peakData) peakData.fill(0);
+  });
+  clearBtn.addEventListener('click', () => {
+    if (peakData) peakData.fill(0);
+  });
+</script>
+
+</body>
+</html>

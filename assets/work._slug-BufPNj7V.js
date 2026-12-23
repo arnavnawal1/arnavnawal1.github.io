@@ -1,0 +1,1 @@
+import{y as e}from"./index-D_ljhyhA.js";var t=e;export{t as notFoundComponent};
