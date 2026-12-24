@@ -18,4 +18,4 @@ var e=`<h2>Where this came from</h2>
 </ul>
 <h2>Where it's at</h2>
 <p>The first version works from start to finish, but only on people I made up: 60 candidates and 16 applicants. The real test is next. We'll run two or three of the firm's open roles through it and see if its top picks match the recruiter's. Until that happens, I can't tell you it saves anyone time.</p>
-<p>I build this with AI coding tools. Talking to the client and deciding what it should and shouldn't do is on me.</p>`;export{e as default};
+<p>This is my project, and AI tools assist me with the code. Talking to the client and deciding what it should and shouldn't do is on me.</p>`;export{e as default};
