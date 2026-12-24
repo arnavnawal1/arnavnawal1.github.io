@@ -1,0 +1,1 @@
+import{x as e}from"./index-C-qAZ0dq.js";var t=e(),n=({error:e})=>(0,t.jsxs)(`section`,{className:`wrap band notfound`,children:[(0,t.jsx)(`h1`,{children:`This page didn't load`}),(0,t.jsx)(`p`,{className:`lede`,children:e instanceof Error?e.message:`Something went wrong.`})]});export{n as errorComponent};

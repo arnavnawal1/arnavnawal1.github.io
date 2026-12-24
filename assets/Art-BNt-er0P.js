@@ -1,1 +1,0 @@
-import{i as e,x as t}from"./index-D_ljhyhA.js";var n=t();function r({name:t,alt:r=``,eager:i}){return(0,n.jsx)(`img`,{src:e(`shots/${t===`nfl`?`weight`:t}.webp`),alt:r,width:960,height:600,loading:i?`eager`:`lazy`,decoding:`async`,draggable:!1})}export{r as t};
